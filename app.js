@@ -1,128 +1,164 @@
-function WeatherApp(){
+class WeatherApp {
+
+constructor(){
 
 this.apiKey = "YOUR_API_KEY"
 
 this.cityInput = document.getElementById("cityInput")
 this.searchBtn = document.getElementById("searchBtn")
 
-this.weatherContainer = document.getElementById("weatherContainer")
-this.forecastContainer = document.getElementById("forecastContainer")
+this.weatherResult = document.getElementById("weatherResult")
+this.forecast = document.getElementById("forecast")
+
+this.recentContainer = document.getElementById("recentSearches")
+this.clearBtn = document.getElementById("clearBtn")
+
+this.recentSearches = []
+
+this.init()
 
 }
 
-WeatherApp.prototype.init = function(){
+init(){
 
-this.searchBtn.addEventListener("click", this.handleSearch.bind(this))
+this.loadRecentSearches()
+this.displayRecentSearches()
+this.loadLastCity()
 
-}
-
-WeatherApp.prototype.handleSearch = function(){
-
-let city = this.cityInput.value.trim()
-
-if(city === ""){
-alert("Enter city name")
-return
-}
-
+this.searchBtn.addEventListener("click",()=>{
+let city = this.cityInput.value
 this.getWeather(city)
+})
+
+this.clearBtn.addEventListener("click",()=>{
+this.clearHistory()
+})
 
 }
 
-WeatherApp.prototype.getWeather = async function(city){
+async getWeather(city){
 
-try{
+if(!city) return
 
-let weatherURL = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${this.apiKey}&units=metric`
+let url =
+`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${this.apiKey}&units=metric`
 
-let forecastURL = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${this.apiKey}&units=metric`
+let res = await fetch(url)
+let data = await res.json()
 
-let [weatherRes, forecastRes] = await Promise.all([
-fetch(weatherURL),
-fetch(forecastURL)
-])
+this.displayWeather(data)
 
-let weatherData = await weatherRes.json()
-let forecastData = await forecastRes.json()
+this.saveRecentSearch(city)
+localStorage.setItem("lastCity",city)
 
-this.displayWeather(weatherData)
-
-let processedData = this.processForecastData(forecastData.list)
-
-this.displayForecast(processedData)
-
-}
-catch(error){
-
-this.showError()
+this.getForecast(city)
 
 }
 
-}
+displayWeather(data){
 
-WeatherApp.prototype.displayWeather = function(data){
-
-this.weatherContainer.innerHTML = `
+this.weatherResult.innerHTML = `
 <h2>${data.name}</h2>
-<img src="https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png">
-<p>Temperature: ${data.main.temp}°C</p>
+<h3>${data.main.temp}°C</h3>
 <p>${data.weather[0].description}</p>
 `
 
 }
 
-WeatherApp.prototype.processForecastData = function(list){
+async getForecast(city){
 
-let daily = []
+let url =
+`https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${this.apiKey}&units=metric`
 
-for(let i=0;i<list.length;i++){
+let res = await fetch(url)
+let data = await res.json()
 
-if(list[i].dt_txt.includes("12:00:00")){
-daily.push(list[i])
-}
+this.forecast.innerHTML = ""
 
-}
+for(let i=0;i<5;i++){
 
-return daily.slice(0,5)
+let day = data.list[i*8]
 
-}
+let card = document.createElement("div")
+card.className="forecast-card"
 
-WeatherApp.prototype.displayForecast = function(data){
-
-this.forecastContainer.innerHTML = ""
-
-data.forEach(item => {
-
-let date = new Date(item.dt_txt)
-
-let day = date.toLocaleDateString("en-US",{weekday:"short"})
-
-this.forecastContainer.innerHTML += `
-
-<div class="forecast-card">
-
-<h4>${day}</h4>
-
-<img src="https://openweathermap.org/img/wn/${item.weather[0].icon}.png">
-
-<p>${item.main.temp}°C</p>
-
-<p>${item.weather[0].description}</p>
-
-</div>
-
+card.innerHTML = `
+<p>${day.dt_txt.split(" ")[0]}</p>
+<p>${day.main.temp}°C</p>
+<p>${day.weather[0].main}</p>
 `
+
+this.forecast.appendChild(card)
+
+}
+
+}
+
+saveRecentSearch(city){
+
+city = city.charAt(0).toUpperCase()+city.slice(1).toLowerCase()
+
+this.recentSearches = this.recentSearches.filter(c=>c!==city)
+
+this.recentSearches.unshift(city)
+
+if(this.recentSearches.length>5){
+this.recentSearches.pop()
+}
+
+localStorage.setItem("recentSearches",JSON.stringify(this.recentSearches))
+
+this.displayRecentSearches()
+
+}
+
+loadRecentSearches(){
+
+let data = localStorage.getItem("recentSearches")
+
+if(data){
+this.recentSearches = JSON.parse(data)
+}
+
+}
+
+displayRecentSearches(){
+
+this.recentContainer.innerHTML=""
+
+this.recentSearches.forEach(city=>{
+
+let btn = document.createElement("button")
+btn.textContent = city
+
+btn.addEventListener("click",()=>{
+this.getWeather(city)
+})
+
+this.recentContainer.appendChild(btn)
 
 })
 
 }
 
-WeatherApp.prototype.showError = function(){
+loadLastCity(){
 
-this.weatherContainer.innerHTML = "City not found"
+let city = localStorage.getItem("lastCity")
+
+if(city){
+this.getWeather(city)
+}
 
 }
 
-let app = new WeatherApp()
+clearHistory(){
 
-app.init()
+localStorage.removeItem("recentSearches")
+this.recentSearches=[]
+this.displayRecentSearches()
+
+}
+
+}
+
+new WeatherApp()
