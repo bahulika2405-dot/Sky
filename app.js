@@ -1,32 +1,86 @@
-const apiKey = "YOUR_API_KEY_HERE";
-const city = "London";
+const API_KEY = "YOUR_API_KEY"
 
-const cityElement = document.getElementById("city");
-const tempElement = document.getElementById("temperature");
-const descElement = document.getElementById("description");
-const iconElement = document.getElementById("icon");
+const cityInput = document.getElementById("cityInput")
+const searchBtn = document.getElementById("searchBtn")
+const weatherDisplay = document.getElementById("weatherDisplay")
 
-const apiURL = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+async function getWeather(city){
 
-axios.get(apiURL)
-  .then(function(response) {
+showLoading()
 
-    const data = response.data;
+const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`
 
-    const cityName = data.name;
-    const temperature = data.main.temp;
-    const description = data.weather[0].description;
-    const iconCode = data.weather[0].icon;
+try{
 
-    cityElement.textContent = cityName;
-    tempElement.textContent = `Temperature: ${temperature}°C`;
-    descElement.textContent = `Condition: ${description}`;
-    iconElement.src = `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+const response = await axios.get(url)
 
-  })
-  .catch(function(error) {
+displayWeather(response.data)
 
-    console.error("Error fetching weather:", error);
-    cityElement.textContent = "Unable to fetch weather data.";
+}catch(error){
 
-  });
+showError("City not found. Please try again.")
+
+}
+
+}
+
+function displayWeather(data){
+
+weatherDisplay.innerHTML = `
+<div class="weather-card">
+<h2>${data.name}</h2>
+<p><strong>Temperature:</strong> ${data.main.temp} °C</p>
+<p><strong>Weather:</strong> ${data.weather[0].description}</p>
+</div>
+`
+
+}
+
+function showError(message){
+
+weatherDisplay.innerHTML = `<p class="error">${message}</p>`
+
+}
+
+function showLoading(){
+
+weatherDisplay.innerHTML = `
+<div class="spinner"></div>
+<p>Loading weather data...</p>
+`
+
+}
+
+searchBtn.addEventListener("click",()=>{
+
+const city = cityInput.value.trim()
+
+if(city === ""){
+showError("Please enter a city name.")
+return
+}
+
+getWeather(city)
+
+cityInput.value = ""
+
+})
+
+cityInput.addEventListener("keypress",(event)=>{
+
+if(event.key === "Enter"){
+
+const city = cityInput.value.trim()
+
+if(city === ""){
+showError("Please enter a city name.")
+return
+}
+
+getWeather(city)
+
+cityInput.value = ""
+
+}
+
+})
